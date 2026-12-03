@@ -351,9 +351,9 @@ function debtsView() {
       <button class="btn btn-secondary btn-sm" data-bulk="type" ${selList.some(d => !d.paid) ? '' : 'disabled'}>Төрөл солих</button>`;
     root.querySelector('#dAll').checked = list.length > 0 && selList.length === list.length;
     root.querySelector('#dBody').innerHTML = list.length ? list.map(d => `<tr>
-      <td><input type="checkbox" data-sel="${esc(d.id)}" ${SEL.has(d.id) ? 'checked' : ''} aria-label="Сонгох"></td><td>${d.date}</td><td>${esc(d.name)}</td><td>${esc(d.type)}${d.note ? `<div class="faint" style="font-size:12px">${esc(d.note)}</div>` : ''}${(d.typeLog || []).map(l => `<div class="faint" style="font-size:11.5px">${esc(l.from)} → ${esc(l.to)} · ${esc(l.at)}</div>`).join('')}</td>
+      <td><input type="checkbox" data-sel="${esc(d.id)}" ${SEL.has(d.id) ? 'checked' : ''} aria-label="Сонгох"></td><td>${d.date}</td><td>${esc(d.name)}</td><td>${d.paid ? esc(d.type) : `<select class="inp sm" data-tsel="${esc(d.id)}" aria-label="Төрөл солих" style="min-width:150px">${DEBT_TYPES.map(x => `<option${x === d.type ? ' selected' : ''}>${esc(x)}</option>`).join('')}${DEBT_TYPES.includes(d.type) ? '' : `<option selected>${esc(d.type)}</option>`}</select>`}${d.note ? `<div class="faint" style="font-size:12px">${esc(d.note)}</div>` : ''}${(d.typeLog || []).map(l => `<div class="faint" style="font-size:11.5px">${esc(l.from)} → ${esc(l.to)} · ${esc(l.at)}</div>`).join('')}</td>
       <td class="num">${fmt(d.amt)}</td><td><span class="chip ${d.paid ? 'ok' : 'warn'}">${d.paid ? 'Төлсөн' : 'Төлөөгүй'}</span></td>
-      <td class="num">${d.paid ? '' : `<button class="btn btn-ghost btn-sm" data-type="${esc(d.id)}">Төрөл солих</button> `}<button class="btn btn-secondary btn-sm" data-pay="${esc(d.id)}">${d.paid ? 'Буцаах' : 'Төлсөн болгох'}</button>
+      <td class="num"><button class="btn btn-secondary btn-sm" data-pay="${esc(d.id)}">${d.paid ? 'Буцаах' : 'Төлсөн болгох'}</button>
         <button class="btn btn-ghost btn-sm" data-del="${esc(d.id)}" aria-label="Устгах" title="${dst(d) === 'approved' ? 'Админ зөвшөөрсөн — устгах' : dst(d) === 'pending' ? 'Хүсэлт хүлээгдэж байна' : 'Устгах хүсэлт илгээх'}">${icon('trash')}${dst(d) === 'approved' ? ' <small>Зөвшөөрсөн</small>' : dst(d) === 'pending' ? ' <small>Хүлээгдэж буй</small>' : ''}</button></td></tr>`).join('')
       : `<tr><td colspan="7" class="empty">Суутгал бүртгэгдээгүй байна.</td></tr>`;
   }
@@ -380,6 +380,16 @@ function debtsView() {
           <p class="hint">«Төлсөн» гэж тэмдэглэсэн суутгал цалингаас хасагдахаа болино. Олон суутгалыг тэмдэглээд нэг дор «Төлсөн болгох» эсвэл «Цуцлах» боломжтой.</p></div>`;
       root.addEventListener('change', e => {
         const t = e.target;
+        if (t.dataset.tsel) {
+          if (!needOnline()) { drawTable(); return; }
+          const d = state.debts.find(x => x.id === t.dataset.tsel), to = t.value;
+          if (!d || d.paid || d.type === to) return;
+          const at = new Date().toISOString().slice(0, 16).replace('T', ' ');
+          store.updateDebt(d.id, { type: to, typeLog: [...(d.typeLog || []), { at, from: d.type, to }] })
+            .then(() => toast(`Төрөл солигдлоо: ${d.type} → ${to}`))
+            .catch(er => { console.error(er); toast('Хадгалж чадсангүй: ' + (er.code || er.message), 'bad'); drawTable(); });
+          return;
+        }
         if (t.id === 'dAll') {
           const vis = [...root.querySelectorAll('[data-sel]')].map(x => x.dataset.sel);
           vis.forEach(id => t.checked ? SEL.add(id) : SEL.delete(id)); drawTable(); return;
