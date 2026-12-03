@@ -88,19 +88,19 @@ export function summaryView() {
     let h = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="stick">Ажилтан</th><th>Албан тушаал</th>`;
     sum.dates.forEach(d => { h += `<th class="num">${shortDate(d)}</th>`; });
     h += `<th class="num">Өдөр</th><th class="num">Нийт дүн</th>`;
-    if (all) h += `<th class="num">Хувцас</th><th class="num">Дэлгүүр</th><th class="num">Урьдчилгаа</th><th class="num">Нийт олгох</th>`;
+    if (all) h += `<th class="num">Хувцас</th><th class="num">Дэлгүүр</th><th class="num">Урьдчилгаа</th><th class="num">Урьдчилгаа-Золбоо</th><th class="num">Суутгал-Юмчин</th><th class="num">Нийт олгох</th>`;
     h += `</tr></thead><tbody>`;
     sum.rows.forEach((r, i) => {
       h += `<tr><td class="stick"><span class="faint">${i + 1}.</span> ${esc(r.name)}</td><td><span class="chip">${esc(r.pos)}</span></td>`;
       sum.dates.forEach(d => { h += `<td class="num">${r.byDay[d] ? fmt(r.byDay[d]) : '<span class="faint">·</span>'}</td>`; });
       h += `<td class="num">${r.workedDays}</td><td class="num"><b>${fmt(r.total)}</b></td>`;
-      if (all) h += `<td class="num">${r.clothes ? fmt(r.clothes) : ''}</td><td class="num">${r.store ? fmt(r.store) : ''}</td><td class="num">${r.adv ? fmt(r.adv) : ''}</td><td class="num"><b>${fmt(r.net)}</b></td>`;
+      if (all) h += `<td class="num">${r.clothes ? fmt(r.clothes) : ''}</td><td class="num">${r.store ? fmt(r.store) : ''}</td><td class="num">${r.adv ? fmt(r.adv) : ''}</td><td class="num">${r.zol ? fmt(r.zol) : ''}</td><td class="num">${r.yum ? fmt(r.yum) : ''}</td><td class="num"><b>${fmt(r.net)}</b></td>`;
       h += `</tr>`;
     });
     h += `</tbody><tfoot><tr><td class="stick">Нийт</td><td></td>`;
     sum.dates.forEach(d => { h += `<td class="num">${dayTot[d] ? fmt(dayTot[d]) : ''}</td>`; });
     h += `<td></td><td class="num">${fmt(sum.totals.total)}</td>`;
-    if (all) h += `<td class="num">${fmt(sum.totals.clothes)}</td><td class="num">${fmt(sum.totals.store)}</td><td class="num">${fmt(sum.totals.adv)}</td><td class="num">${fmt(sum.totals.net)}</td>`;
+    if (all) h += `<td class="num">${fmt(sum.totals.clothes)}</td><td class="num">${fmt(sum.totals.store)}</td><td class="num">${fmt(sum.totals.adv)}</td><td class="num">${fmt(sum.totals.zol)}</td><td class="num">${fmt(sum.totals.yum)}</td><td class="num">${fmt(sum.totals.net)}</td>`;
     h += `</tr></tfoot></table></div>`;
     h += all
       ? `<p class="hint">«Бүгд» харагдац дээр өр суутгал тооцогдож «Нийт олгох» дүн гарна. Төлсөн гэж тэмдэглэсэн суутгал хасагдахгүй.</p>`
@@ -136,18 +136,18 @@ export function summaryView() {
       const label = all ? 'бүх мал' : spName(speciesId);
       const aoa = [[state.config.companyName], [`Цалин хөлсний тайлан ${S.from.replaceAll('-', '.')} – ${S.to.replaceAll('-', '.')} (${label})${S.dOn ? ` · Суутгал: ${dedRange(S).dFrom.replaceAll('-', '.')} – ${dedRange(S).dTo.replaceAll('-', '.')}` : ''}`], []];
       aoa.push(['Д/Д', 'Ажилчдын нэрс', 'Албан тушаал', ...sum.dates.map(shortDate), 'Ажилласан өдөр', 'Нийт дүн',
-        ...(all ? ['Өр суутгал хувцас', 'Дэлгүүр тооцоо', 'Урьдчилж олгосон дүн', 'Нийт олгох'] : []), 'Утас', 'Данс']);
+        ...(all ? ['Өр суутгал хувцас', 'Дэлгүүр тооцоо', 'Урьдчилж олгосон дүн', 'Урьдчилгаа-Золбоо', 'Суутгал-Юмчин', 'Нийт олгох'] : []), 'Утас', 'Данс']);
       const dayTot = {};
       sum.rows.forEach((r, i) => {
         sum.dates.forEach(d => { if (r.byDay[d]) dayTot[d] = (dayTot[d] || 0) + r.byDay[d]; });
         aoa.push([i + 1, r.name, r.pos, ...sum.dates.map(d => r.byDay[d] || ''), r.workedDays, r.total,
-          ...(all ? [r.clothes || '', r.store || '', r.adv || '', r.net] : []), wk[r.wid]?.phone || '', wk[r.wid]?.bank || '']);
+          ...(all ? [r.clothes || '', r.store || '', r.adv || '', r.zol || '', r.yum || '', r.net] : []), wk[r.wid]?.phone || '', wk[r.wid]?.bank || '']);
       });
       aoa.push(['', 'Нийт', '', ...sum.dates.map(d => dayTot[d] || ''), '', sum.totals.total,
-        ...(all ? [sum.totals.clothes, sum.totals.store, sum.totals.adv, sum.totals.net] : [])]);
+        ...(all ? [sum.totals.clothes, sum.totals.store, sum.totals.adv, sum.totals.zol, sum.totals.yum, sum.totals.net] : [])]);
       aoa.push([], [], ['', 'Тайлан гаргасан нягтлан: ................................. /                    /']);
       const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 12 }, ...sum.dates.map(() => ({ wch: 9 })), { wch: 10 }, { wch: 12 }, ...(all ? [{ wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 13 }] : []), { wch: 12 }, { wch: 18 }];
+      ws['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 12 }, ...sum.dates.map(() => ({ wch: 9 })), { wch: 10 }, { wch: 12 }, ...(all ? [{ wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 13 }] : []), { wch: 12 }, { wch: 18 }];
       XLSX.utils.book_append_sheet(wb, ws, sheetName.replace(/[\\/?*[\]:]/g, '').slice(0, 31) || 'Хуудас');
       return true;
     };
