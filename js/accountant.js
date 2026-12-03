@@ -347,12 +347,13 @@ function debtsView() {
     const selList = list.filter(d => SEL.has(d.id));
     root.querySelector('#dBulk').innerHTML = `<span class="muted">Сонгосон: <b>${selList.length}</b> · ${fmt(sumOf(selList))} ₮</span>
       <button class="btn btn-secondary btn-sm" data-bulk="paid" ${selList.length ? '' : 'disabled'}>Төлсөн болгох</button>
-      <button class="btn btn-secondary btn-sm" data-bulk="open" ${selList.length ? '' : 'disabled'}>Цуцлах (төлөөгүй болгох)</button>`;
+      <button class="btn btn-secondary btn-sm" data-bulk="open" ${selList.length ? '' : 'disabled'}>Цуцлах (төлөөгүй болгох)</button>
+      <button class="btn btn-secondary btn-sm" data-bulk="type" ${selList.some(d => !d.paid) ? '' : 'disabled'}>Төрөл солих</button>`;
     root.querySelector('#dAll').checked = list.length > 0 && selList.length === list.length;
     root.querySelector('#dBody').innerHTML = list.length ? list.map(d => `<tr>
-      <td><input type="checkbox" data-sel="${esc(d.id)}" ${SEL.has(d.id) ? 'checked' : ''} aria-label="Сонгох"></td><td>${d.date}</td><td>${esc(d.name)}</td><td>${esc(d.type)}${d.note ? `<div class="faint" style="font-size:12px">${esc(d.note)}</div>` : ''}</td>
+      <td><input type="checkbox" data-sel="${esc(d.id)}" ${SEL.has(d.id) ? 'checked' : ''} aria-label="Сонгох"></td><td>${d.date}</td><td>${esc(d.name)}</td><td>${esc(d.type)}${d.note ? `<div class="faint" style="font-size:12px">${esc(d.note)}</div>` : ''}${(d.typeLog || []).map(l => `<div class="faint" style="font-size:11.5px">${esc(l.from)} → ${esc(l.to)} · ${esc(l.at)}</div>`).join('')}</td>
       <td class="num">${fmt(d.amt)}</td><td><span class="chip ${d.paid ? 'ok' : 'warn'}">${d.paid ? 'Төлсөн' : 'Төлөөгүй'}</span></td>
-      <td class="num"><button class="btn btn-secondary btn-sm" data-pay="${esc(d.id)}">${d.paid ? 'Буцаах' : 'Төлсөн болгох'}</button>
+      <td class="num">${d.paid ? '' : `<button class="btn btn-ghost btn-sm" data-type="${esc(d.id)}">Төрөл солих</button> `}<button class="btn btn-secondary btn-sm" data-pay="${esc(d.id)}">${d.paid ? 'Буцаах' : 'Төлсөн болгох'}</button>
         <button class="btn btn-ghost btn-sm" data-del="${esc(d.id)}" aria-label="Устгах" title="${dst(d) === 'approved' ? 'Админ зөвшөөрсөн — устгах' : dst(d) === 'pending' ? 'Хүсэлт хүлээгдэж байна' : 'Устгах хүсэлт илгээх'}">${icon('trash')}${dst(d) === 'approved' ? ' <small>Зөвшөөрсөн</small>' : dst(d) === 'pending' ? ' <small>Хүлээгдэж буй</small>' : ''}</button></td></tr>`).join('')
       : `<tr><td colspan="7" class="empty">Суутгал бүртгэгдээгүй байна.</td></tr>`;
   }
@@ -389,7 +390,25 @@ function debtsView() {
       root.addEventListener('click', async e => {
         const t = e.target;
         if (t.closest('[data-act=allym]')) { F.ym = ''; root.querySelector('[data-f=ym]').value = ''; SEL.clear(); drawTable(); return; }
-        const bk = t.closest('[data-bulk]');
+        const tp = t.closest('[data-type]') || (t.closest('[data-bulk=type]') ? { dataset: { type: '*' } } : null);
+        if (tp) {
+          if (!needOnline()) return;
+          const list = tp.dataset.type === '*' ? [...SEL].map(id => state.debts.find(d => d.id === id)).filter(d => d && !d.paid) : [state.debts.find(d => d.id === tp.dataset.type)].filter(d => d && !d.paid);
+          if (!list.length) { toast('Төлөөгүй суутгал сонгоно уу', 'bad'); return; }
+          const to = await modal({
+            title: 'Суутгалын төрөл солих',
+            body: `<p class="muted">${list.length} суутгал (${fmt(list.reduce((a, d) => a + d.amt, 0))}₮). Зөвхөн төлөөгүй суутгалын төрлийг солино. Өөрчлөлт суутгалын мөрөнд түүх болж үлдэнэ.</p><label class="f" for="nt">Шинэ төрөл</label><select class="inp" id="nt">${DEBT_TYPES.map(x => `<option>${esc(x)}</option>`).join('')}</select>`,
+            actions: [{ label: 'Болих', value: null }, { label: 'Солих', kind: 'primary', value: back => back.querySelector('#nt').value }]
+          });
+          if (!to) return;
+          const at = new Date().toISOString().slice(0, 16).replace('T', ' ');
+          const ch = list.filter(d => d.type !== to);
+          if (!ch.length) { toast('Төрөл адилхан байна'); return; }
+          try { for (const d of ch) await store.updateDebt(d.id, { type: to, typeLog: [...(d.typeLog || []), { at, from: d.type, to }] }); SEL.clear(); toast(`${ch.length} суутгалын төрөл солигдлоо`); }
+          catch (er) { console.error(er); toast('Хадгалж чадсангүй: ' + (er.code || er.message), 'bad'); }
+          return;
+        }
+        const bk = t.closest('[data-bulk]:not([data-bulk=type])');
         if (bk) {
           if (!needOnline()) return;
           const paidVal = bk.dataset.bulk === 'paid';
