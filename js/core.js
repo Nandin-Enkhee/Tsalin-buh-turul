@@ -1,6 +1,6 @@
 // Цэвэр логик: DOM, Firebase-ээс хамааралгүй. Node-д ч тест хийж болно.
 
-export const DEBT_TYPES = ['Хувцас', 'Дэлгүүр тооцоо', 'Урьдчилгаа'];
+export const DEBT_TYPES = ['Хувцас', 'Дэлгүүр тооцоо', 'Урьдчилгаа', 'Урьдчилгаа-Золбоо', 'Суутгал-Юмчин'];
 export const DEFAULT_PIN = '8008';
 
 export const pad = n => String(n).padStart(2, '0');
@@ -150,12 +150,12 @@ export function buildSummary({ days, debts, config, from, to, speciesId, dFrom =
     const sum = t => speciesId === 'all'
       ? debts.filter(q => q.wid === p.wid && q.type === t && !q.paid && q.date >= dFrom && q.date <= dTo).reduce((s, q) => s + q.amt, 0)
       : 0;
-    const clothes = sum('Хувцас'), store = sum('Дэлгүүр тооцоо'), adv = sum('Урьдчилгаа');
-    return { ...p, workedDays: p.worked.size, clothes, store, adv, net: p.total - clothes - store - adv };
+    const clothes = sum('Хувцас'), store = sum('Дэлгүүр тооцоо'), adv = sum('Урьдчилгаа'), zol = sum('Урьдчилгаа-Золбоо'), yum = sum('Суутгал-Юмчин');
+    return { ...p, workedDays: p.worked.size, clothes, store, adv, zol, yum, net: p.total - clothes - store - adv - zol - yum };
   }).sort((a, b) => pi(a.pos) - pi(b.pos) || a.name.localeCompare(b.name, 'mn'));
   const totals = rows.reduce((t, r) => {
-    t.total += r.total; t.clothes += r.clothes; t.store += r.store; t.adv += r.adv; t.net += r.net; return t;
-  }, { total: 0, clothes: 0, store: 0, adv: 0, net: 0 });
+    t.total += r.total; t.clothes += r.clothes; t.store += r.store; t.adv += r.adv; t.zol += r.zol; t.yum += r.yum; t.net += r.net; return t;
+  }, { total: 0, clothes: 0, store: 0, adv: 0, zol: 0, yum: 0, net: 0 });
   return { dates, rows, totals };
 }
 
