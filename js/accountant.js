@@ -361,7 +361,7 @@ function debtsView() {
     mount(r) {
       root = r;
       root.innerHTML = `
-        <div class="page-head"><h1>Суутгал</h1><p>Хувцас, дэлгүүрийн тооцоо, урьдчилгаа. Нэгтгэлийн «Нийт олгох» дүнгээс автоматаар хасагдана.</p></div>
+        <div class="page-head"><h1>Суутгал</h1><p>Хувцас, дэлгүүрийн тооцоо, урьдчилгаа, урьдчилгаа-золбоо, суутгал-юмчин. Нэгтгэлийн «Нийт олгох» дүнгээс автоматаар хасагдана.</p></div>
         <div class="card"><div class="card-head"><div><h2>Шинэ суутгал бүртгэх</h2></div></div>
           <div class="fgrid">
             <div><label class="f">Ажилтан</label><select class="inp" id="dW"></select></div>
