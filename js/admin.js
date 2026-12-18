@@ -6,6 +6,7 @@ import {
   monthRibbon, ribbonLegend, scrollRibbonToToday, missingDays
 } from './ui.js';
 import { summaryView, purchasesView, animalTable, bindAnimalDetail } from './views-shared.js';
+import { outputsView } from './views-output.js';
 
 const { state } = store;
 const app = document.getElementById('app');
@@ -371,11 +372,12 @@ const ITEMS = [
   { id: 'summary', label: 'Нэгтгэл · Excel', short: 'Нэгтгэл', icon: 'table' },
   { id: 'calendar', label: 'Календарь', short: 'Календарь', icon: 'calendar' },
   { id: 'buy', label: 'Худалдан авалт', short: 'Авалт', icon: 'cart' },
+  { id: 'out', label: 'Гарц', short: 'Гарц', icon: 'box' },
   { id: 'workers', label: 'Ажилчид', short: 'Ажилчид', icon: 'users' },
   { id: 'audit', label: 'Түүх', short: 'Түүх', icon: 'file' },
   { id: 'settings', label: 'Тохиргоо', short: 'Тохиргоо', icon: 'settings' }
 ];
-const factories = { dash: dashboardView, summary: summaryView, calendar: calendarView, buy: () => purchasesView({ admin: true }), workers: workersView, audit: auditView, settings: settingsView };
+const factories = { dash: dashboardView, summary: summaryView, calendar: calendarView, buy: () => purchasesView({ admin: true }), out: () => outputsView({ admin: true }), workers: workersView, audit: auditView, settings: settingsView };
 const views = {}, panes = {};
 let shell = null, current = 'dash', seeded = false, adminOk = null, checking = false;
 
