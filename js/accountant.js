@@ -8,6 +8,7 @@ import {
   monthRibbon, ribbonLegend, scrollRibbonToToday, missingDays
 } from './ui.js';
 import { summaryView, payslipView, ratesReadView, purchasesView } from './views-shared.js';
+import { outputsView } from './views-output.js';
 
 const { state } = store;
 const spName = id => state.config.species.find(s => s.id === id)?.name || id;
@@ -568,10 +569,11 @@ const ITEMS = [
   { id: 'slip', label: 'Цалингийн хуудас', short: 'Хуудас', icon: 'file' },
   { id: 'debts', label: 'Суутгал', short: 'Суутгал', icon: 'wallet' },
   { id: 'buy', label: 'Худалдан авалт', short: 'Авалт', icon: 'cart' },
+  { id: 'out', label: 'Гарц', short: 'Гарц', icon: 'box' },
   { id: 'workers', label: 'Ажилчид', short: 'Ажилчид', icon: 'users' },
   { id: 'rates', label: 'Үнэлгээ', short: 'Үнэлгээ', icon: 'tag' }
 ];
-const factories = { entry: entryView, summary: summaryView, slip: payslipView, debts: debtsView, buy: () => purchasesView({ admin: false }), workers: workersView, rates: ratesReadView };
+const factories = { entry: entryView, summary: summaryView, slip: payslipView, debts: debtsView, buy: () => purchasesView({ admin: false }), out: () => outputsView({ admin: false }), workers: workersView, rates: ratesReadView };
 const views = {}, panes = {};
 let current = 'entry';
 
