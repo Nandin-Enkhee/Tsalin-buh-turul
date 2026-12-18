@@ -1,6 +1,47 @@
 // Цэвэр логик: DOM, Firebase-ээс хамааралгүй. Node-д ч тест хийж болно.
 
 export const DEBT_TYPES = ['Хувцас', 'Дэлгүүр тооцоо', 'Урьдчилгаа', 'Урьдчилгаа-Золбоо', 'Суутгал-Юмчин'];
+/** Гарц (өдрийн бүтээгдэхүүн): мал тус бүрийн барааны жагсаалт. unit: 'ш' | 'кг'. Админ тохиргоонд засна. */
+export const OUT_SPECIES_EXTRA = [{ id: 'uher', name: 'Үхэр, сарлаг' }];
+export const outSpecies = config => [...config.species, ...OUT_SPECIES_EXTRA.filter(x => !config.species.some(s => s.id === x.id))];
+const I = (id, name, unit) => ({ id, name, unit });
+export function defaultOutItems() {
+  return {
+    aduu: [I('gedes', 'Гэдэс (умс, кита)', 'ш'), I('cul5', '5 цул өрцтэй', 'ш'), I('gedes5', 'Бүтэн гэдэс 5 цултай', 'ш'), I('urts', 'Өрц мах', 'кг'),
+      I('suul', 'Сүүл', 'ш'), I('hel', 'Хэл', 'кг'), I('tsus', 'Цус', 'ш'), I('culmah', 'Цул мах', 'кг'), I('uuh', 'Өөх', 'кг'),
+      I('tolgoimah', 'Толгой мах', 'кг'), I('hatsar', 'Хацар мах', 'кг'), I('godon', 'Годон', 'кг'), I('zurh', 'Зүрх', 'кг'), I('golt', 'Голт', 'кг'),
+      I('dalan', 'Далан', 'кг'), I('zasaa', 'Засаа', 'кг'), I('shormos', 'Шөрмөс', 'кг'), I('tumsug', 'Төмсөг', 'ш'), I('tolgoi', 'Толгой', 'ш'),
+      I('aris', 'Арьс', 'ш'), I('olon', 'Өлөн', 'ш'), I('zaya', 'Заяа тарган гэдэс', 'ш')],
+    yamaa: [I('cul', 'Цул', 'ш'), I('olon', 'Өлөн', 'ш'), I('hel', 'Ямааны хэл', 'кг'), I('hudaldsan', 'Худалдсан толгой', 'ш'), I('jijig', 'Жижиг мах', 'кг'),
+      I('olgoi', 'Олгой', 'кг'), I('shulaa', 'Шулаа', 'ш'), I('mah', 'Ямаа мах', 'кг'), I('yas', 'Яс', 'кг'), I('puunii', 'Пүүний падан', 'ш'), I('uuhnii', 'Өөхний падан', 'ш')],
+    khoni: [I('cul', 'Цул', 'ш'), I('olon', 'Өлөн', 'ш'), I('helj', 'Хэлний жин', 'кг'), I('hudaldsan', 'Худалдсан толгой', 'ш'), I('jijig', 'Жижиг мах', 'кг'),
+      I('olgoi', 'Олгой', 'кг'), I('shulaa', 'Шулаа', 'ш'), I('suul', 'Хонь сүүл', 'ш'), I('gedes', 'Хонь гэдэс', 'ш'), I('uuh', 'Хонь өөх', 'кг'),
+      I('godon', 'Хонь годон', 'ш'), I('yas', 'Яс', 'кг'), I('puunii', 'Пүүний падан', 'ш'), I('uuhnii', 'Өөхний падан', 'ш')],
+    uher: [I('elee', 'Элэг', 'кг'), I('uushig', 'Уушиг', 'кг'), I('guzee', 'Гүзээ', 'кг'), I('zurh', 'Зүрх', 'кг'), I('sarhinag', 'Сархинаг', 'ш'),
+      I('tolgoimah', 'Толгой мах', 'кг'), I('hatsar', 'Хацар мах', 'кг'), I('hel', 'Хэл', 'кг')]
+  };
+}
+export const outItemsOf = (config, sp) => (config.outItems && config.outItems[sp]) || defaultOutItems()[sp] || [];
+
+/**
+ * Гарцын нэгтгэл: мал тус бүрээр бараа бүрийн дотоод / гаднаас / нийт болон хэдэн өдөр.
+ * Төрлүүдийг нийлүүлсэн нийт дүн зориуд гаргахгүй.
+ */
+export function buildOutputs({ outputs, config, from, to, speciesId = 'all' }) {
+  const list = outputs.filter(o => o.date >= from && o.date <= to);
+  return outSpecies(config).filter(s => speciesId === 'all' || s.id === speciesId).map(sp => {
+    const docs = list.filter(o => o.speciesId === sp.id).sort((a, b) => a.date.localeCompare(b.date));
+    const cat = new Map(outItemsOf(config, sp.id).map(i => [i.id, i]));
+    docs.forEach(d => Object.keys(d.items || {}).forEach(id => { if (!cat.has(id)) cat.set(id, { id, name: d.names?.[id] || id, unit: d.units?.[id] || 'ш', removed: true }); }));
+    const items = [...cat.values()].map(it => {
+      let own = 0, ext = 0; const dates = new Set();
+      docs.forEach(d => { const v = d.items?.[it.id]; if (v) { own += +v.own || 0; ext += +v.ext || 0; if ((+v.own || 0) + (+v.ext || 0) > 0) dates.add(d.date); } });
+      return { ...it, own, ext, total: own + ext, days: dates.size };
+    });
+    return { id: sp.id, name: sp.name, items, used: items.filter(i => i.total > 0), docs: docs.length };
+  });
+}
+
 export const DEFAULT_PIN = '8008';
 
 export const pad = n => String(n).padStart(2, '0');
@@ -58,6 +99,7 @@ export function defaultConfig() {
     shiftPosition: 'Бой',
     pinHash: null,
     closedMonths: [],
+    outItems: defaultOutItems(),
     startDate: null
   };
 }
