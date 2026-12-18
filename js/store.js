@@ -8,7 +8,7 @@ const SDK = 'https://www.gstatic.com/firebasejs/12.19.0/';
 export const state = {
   ready: false, online: true, error: null,
   config: defaultConfig(), configExists: false,
-  workers: [], days: [], offDays: [], debts: [], requests: [], purchases: [], audit: [],
+  workers: [], days: [], offDays: [], debts: [], requests: [], purchases: [], outputs: [], audit: [],
   lastAtt: {}, user: null, authReady: false
 };
 const listeners = new Set();
@@ -34,7 +34,7 @@ async function initFirebase() {
   setTimeout(() => { if (!state.authReady && !state.error) { state.error = new Error('Firebase хариу өгсөнгүй (10 сек). Config утга эсвэл интернэтээ шалгана уу.'); emit(); } }, 10000);
   const { getDocs, collection, doc, onSnapshot, setDoc, addDoc, deleteDoc, writeBatch, serverTimestamp, query, orderBy, limit } = fs;
 
-  const need = new Set(['config', 'workers', 'days', 'offDays', 'debts', 'requests', 'purchases', 'lastAtt']);
+  const need = new Set(['config', 'workers', 'days', 'offDays', 'debts', 'requests', 'purchases', 'outputs', 'lastAtt']);
   const fromCache = {};
   const done = key => {
     need.delete(key);
@@ -52,7 +52,7 @@ async function initFirebase() {
       fromCache[name] = snap.metadata.fromCache;
       done(key);
     }, fail);
-    subCol('workers', 'workers'); subCol('days', 'days'); subCol('offDays', 'offDays'); subCol('debts', 'debts'); subCol('editRequests', 'requests'); subCol('purchases', 'purchases');
+    subCol('workers', 'workers'); subCol('days', 'days'); subCol('offDays', 'offDays'); subCol('debts', 'debts'); subCol('editRequests', 'requests'); subCol('purchases', 'purchases'); subCol('outputs', 'outputs');
 
     onSnapshot(doc(db, 'config', 'main'), snap => {
       state.configExists = snap.exists();
@@ -86,6 +86,8 @@ async function initFirebase() {
     deleteDebt: id => deleteDoc(doc(db, 'debts', id)),
     addPurchase: p => addDoc(collection(db, 'purchases'), { ...p, createdAt: ts() }),
     deletePurchase: id => deleteDoc(doc(db, 'purchases', id)),
+    saveOutput: rec => setDoc(doc(db, 'outputs', dayId(rec.date, rec.speciesId)), { ...rec, updatedAt: ts() }),
+    deleteOutput: id => deleteDoc(doc(db, 'outputs', id)),
     checkAdmin: async () => { try { await getDocs(query(collection(db, 'audit'), limit(1))); return true; } catch (e) { return e.code === 'permission-denied' ? false : true; } },
     audit: d => addDoc(collection(db, 'audit'), { ...d, at: ts() }),
     watchAudit: () => onSnapshot(query(collection(db, 'audit'), orderBy('at', 'desc'), limit(300)),
@@ -138,6 +140,10 @@ function initDemo() {
     { id: uid('d'), date: addDays(today, -4), wid: state.workers[1].id, name: state.workers[1].name, type: 'Хувцас', amt: 60000, paid: false },
     { id: uid('d'), date: addDays(today, -2), wid: state.workers[4].id, name: state.workers[4].name, type: 'Дэлгүүр тооцоо', amt: 35000, paid: false });
   state.purchases.push({ id: uid('p'), date: addDays(today, -1), speciesId: 'aduu', speciesName: 'Адуу', unit: 'kg', qty: 420, price: 9500, total: 3990000, seller: 'Малчин Бат', note: 'Мах' });
+  state.outputs.push(
+    { id: dayId(addDays(today, -2), 'aduu'), date: addDays(today, -2), speciesId: 'aduu', speciesName: 'Адуу', items: { urts: { own: 24 }, hatsar: { own: 37, ext: 20 }, tolgoimah: { own: 53 }, hel: { own: 10 } }, who: 'Бек', note: '' },
+    { id: dayId(addDays(today, -1), 'aduu'), date: addDays(today, -1), speciesId: 'aduu', speciesName: 'Адуу', items: { urts: { own: 47 }, hatsar: { own: 30, ext: 22.5 }, tolgoimah: { own: 40 } }, who: 'Соёлоо', note: 'Гаднаас ирсэн толгой' },
+    { id: dayId(addDays(today, -1), 'yamaa'), date: addDays(today, -1), speciesId: 'yamaa', speciesName: 'Ямаа', items: { cul: { own: 323 }, olon: { own: 31 }, jijig: { own: 27 } }, who: '', note: '' });
   state.ready = true;
 
   const upsert = (arr, item) => { const i = arr.findIndex(x => x.id === item.id); if (i >= 0) arr[i] = { ...arr[i], ...item }; else arr.push(item); };
@@ -155,6 +161,8 @@ function initDemo() {
     deleteDebt: id => { state.debts = state.debts.filter(d => d.id !== id); return ok(); },
     addPurchase: p => { state.purchases.push({ id: uid('p'), ...p }); return ok(); },
     deletePurchase: id => { state.purchases = state.purchases.filter(p => p.id !== id); return ok(); },
+    saveOutput: rec => { upsert(state.outputs, { ...rec, id: dayId(rec.date, rec.speciesId) }); return ok(); },
+    deleteOutput: id => { state.outputs = state.outputs.filter(o => o.id !== id); return ok(); },
     audit: d => { state.audit.unshift({ id: uid('a'), at: new Date().toISOString(), ...d }); return ok(); },
     checkAdmin: async () => true,
     watchAudit: () => () => {},
@@ -196,6 +204,8 @@ const LOG = {
   deleteDebt: id => { const d = state.debts.find(x => x.id === id); return `Суутгал устгав: ${d?.name || ''} · ${fmt(d?.amt || 0)}₮`; },
   addPurchase: p => `Худалдан авалт нэмэв: ${p.date} · ${p.speciesName} · ${fmt(p.qty)} ${p.unit === 'kg' ? 'кг' : 'ширхэг'} · ${fmt(p.total)}₮`,
   deletePurchase: id => { const p = state.purchases.find(x => x.id === id); return `Худалдан авалт устгав: ${p?.date || ''} · ${p?.speciesName || ''} · ${fmt(p?.total || 0)}₮`; },
+  saveOutput: r => `Гарц бүртгэв: ${r.date} · ${r.speciesName} · ${Object.keys(r.items || {}).length} төрөл`,
+  deleteOutput: id => `Гарцын бүртгэл устгав: ${id.replace('_', ' · ')}`,
   requestEdit: (id, r) => `Засах/устгах хүсэлт: ${r.label || r.date} — ${r.reason}`,
   decideEdit: (id, st) => `Хүсэлт ${st === 'approved' ? 'зөвшөөрөв' : 'татгалзав / цуцлав'}: ${id.replace('_', ' · ')}`
 };
@@ -215,6 +225,8 @@ export const setOffDay = call('setOffDay');
 export const addDebt = call('addDebt');
 export const addPurchase = call('addPurchase');
 export const deletePurchase = call('deletePurchase');
+export const saveOutput = call('saveOutput');
+export const deleteOutput = call('deleteOutput');
 export const updateDebt = call('updateDebt');
 export const deleteDebt = call('deleteDebt');
 export const requestEdit = call('requestEdit');
